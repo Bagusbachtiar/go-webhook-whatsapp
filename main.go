@@ -17,39 +17,46 @@ import (
 func main() {
 	// 1. Load the local .env configuration file
 	err := godotenv.Load()
+	// if env file not found then return error with the message 
 	if err != nil {
 		log.Println("Warning: No .env file found, reading from system env vars")
 	}
 
 	// 2. Fetch the connection string safely
 	dbConnectionString := os.Getenv("DATABASE_URL")
+	//if string inside env is "" means empty then return error with the message
 	if dbConnectionString == "" {
 		log.Fatalf("DATABASE_URL is missing from environment variables")
 	}
 
-	// Initialize high-performance Neon connection pool
+	// 3. Initialize Connection with the Neon DB 
 	dbPool, err := pgxpool.New(context.Background(), dbConnectionString)
 	if err != nil {
 		log.Fatalf("Unable to connect to database: %v", err)
 	}
 	defer dbPool.Close()
 
-	// Verify cloud database connection is alive
+	// 4. Verify cloud database connection is alive
 	if err := dbPool.Ping(context.Background()); err != nil {
 		log.Fatalf("Database ping failed: %v", err)
 	}
 	log.Println("Successfully connected to the Neon Serverless Postgres Pool!")
 
-	// 3. Setup internal queue channel
+	// 5. payload is to Setup internal queue channel 
+	//payload is internal waiting line or quueu for incoming WA Webhook.
+	//chan is shorthand for channel, which is a Go concurrency primitive that allows goroutines to communicate with each other.
 	payloadQueue := make(chan gateway.WhatsAppPayload, 1000)
 
-	// 4. Start 10 database queue workers
+	// 6. Start 10 database queue workers
 	log.Println("Starting cloud database worker pool...")
+	//asked go routines to add 10 workers to the queue, each worker will be assigned a unique ID from 1 to 10 and will listen for incoming payloads on the payloadQueue channel. Each worker will process messages concurrently, allowing for efficient handling of multiple incoming WhatsApp messages.
 	for i := 1; i <= 10; i++ {
+		// tells go routines to assing worker the job, like add a worker until it hits 10 worker and starting que and DB connection
 		go gateway.StartWorker(i, payloadQueue, dbPool)
 	}
 
-	// 5. Initialize HTTP Handler
+	// 7. Initialize HTTP Handler for incoming webhooks and requests
+	// verify incoming HTTP webhooks from Meta and drop them into payloadQueue
 	appHandler := gateway.NewHandler(payloadQueue)
 	server := &http.Server{
 		Addr:    ":8080",
