@@ -56,6 +56,8 @@ type WhatsAppPayload struct {
 }
 
 type Handler struct {
+	//example direction channel restriction: chan<-  (specifically a Send-Only Channel chan<- and a Receive-Only Channel <-chan).
+	// restricts Handler so it can only push (<-) data into the queue, and the Go compiler forbids it from accidentally reading from or closing queue (that's the workers' and main's job)
 	queue chan<- WhatsAppPayload
 }
 
@@ -63,6 +65,7 @@ func NewHandler(q chan<- WhatsAppPayload) *Handler {
 	return &Handler{queue: q}
 }
 
+//go implicit interface implementation: Handler implements http.Handler interface by defining ServeHTTP method, so it can be used as a handler for incoming HTTP requests in the main.go file.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// 1. HANDLE META VERIFICATION HANDSHAKE (GET REQUEST)
 	if r.Method == http.MethodGet {

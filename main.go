@@ -63,13 +63,15 @@ func main() {
 		Handler: appHandler,
 	}
 
+	// 1. Run ListenAndServe inside a background goroutine so main() doesn't freeze here
 	go func() {
 		log.Println("Gateway API running on port :8080")
 		if err := server.ListenAndServe(); err != http.ErrServerClosed {
 			log.Fatalf("HTTP server failed: %v", err)
 		}
 	}()
-
+	
+	// 2. Create a channel to listen for OS stop signals (Ctrl+C or Docker/cloud container stop)
 	// Graceful Shutdown Sequence
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
